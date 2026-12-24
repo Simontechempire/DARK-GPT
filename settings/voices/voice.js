@@ -4,7 +4,7 @@ const DARK_NOVA_VOICES = [
   { id: "Lexa", label: "Lexa", desc: "Friendly and warm" },
   { id: "Gio", label: "Gio", desc: "Smart and natural" },
   { id: "Vex", label: "Vex", desc: "Deep and cool" },
-  { id: "Nova", label: "Nova", desc: "Dark Nova original - young and fast" },
+  { id: "Nova", label: "Nova", desc: "DARK GPT original - young and fast" },
   { id: "Luna", label: "Luna", desc: "Soft female - calm and sweet" },
   { id: "Aria", label: "Aria", desc: "Trending TikTok voice - clear" },
   { id: "Echo", label: "Echo", desc: "Deep male - strong and bold" },
@@ -171,7 +171,7 @@ async function speakWithPhone(text, voiceId) {
   speakOne();
 }
 function playVoicePreview(voiceId) {
-  const text = "Hello, I am Dark Nova. This is " + voiceId + " voice. I am ready to help you.";
+  const text = "Hello, I am DARK GPT. This is " + voiceId + " voice. I am ready to help you.";
   speakWithPhone(text, voiceId);
 }
 function speakWithVoice(text, voiceId) {

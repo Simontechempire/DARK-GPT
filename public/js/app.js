@@ -11,6 +11,7 @@ let micListening = false;
 let currentFeedbackBubble = null;
 let currentTranslateBubble = null;
 let pendingImage = null;
+let pendingVideo = null;
 let streamTimer = null;
 let streamQueue = "";
 let streamShown = "";
@@ -85,70 +86,57 @@ function isNewsQuestion(text) {
   return ["today", "latest", "news", "current", "2026", "who won", "price", "weather", "what happened", "recent", "live", "breaking"].some(w => t.includes(w));
 }
 function escapeHtml(s) {
-  return (s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
-window.copyCodeBlock = function(btn, codeText) {
-  try { navigator.clipboard.writeText(codeText); } catch {}
-  const original = btn.innerHTML;
-  btn.innerHTML = '✓';
-  btn.classList.add("copied");
-  setTimeout(() => { btn.innerHTML = original; btn.classList.remove("copied"); }, 1200);
-  showToast("Copied");
+window.copyCodeBlock = async function(btn, codeText) {
+  try {
+    await navigator.clipboard.writeText(codeText || "");
+    if (btn) { const old = btn.innerHTML; btn.textContent = "✓"; setTimeout(() => { btn.innerHTML = old; }, 1200); }
+    showToast("Copied");
+  } catch { showToast("Clipboard permission was blocked by the browser."); }
 };
-function pillFor(text) {
-  const t = (text || "").toLowerCase();
-  if (t.includes("error") || t.includes("fail") || t.includes("danger") || t.includes("wrong")) return "pill-danger";
-  if (t.includes("warn")) return "pill-warn";
-  if (t.includes("info")) return "pill-info";
-  if (t.includes("success") || t.includes("ok") || t.includes("done") || t.includes("passed")) return "pill-ok";
-  return "pill-gray";
-}
-function cleanPartialPill(text) {
-  let t = text || "";
-  const lastOpen = t.lastIndexOf("[pill:");
-  if (lastOpen !== -1) {
-    const after = t.slice(lastOpen);
-    if (!after.includes("]")) t = t.slice(0, lastOpen);
-  }
-  const lastOpen2 = t.lastIndexOf("[pill");
-  if (lastOpen2 !== -1) {
-    const after2 = t.slice(lastOpen2);
-    if (!after2.includes("]") && after2.length < 30) t = t.slice(0, lastOpen2);
-  }
-  const lastBold = t.lastIndexOf("**");
-  if (lastBold !== -1) {
-    const before = t.slice(0, lastBold);
-    const count = (before.match(/\*\*/g) || []).length;
-    if (count % 2 === 1) t = t.slice(0, lastBold);
-  }
-  return t;
+function safeHttpUrl(value) {
+  try { const u = new URL(value); return (u.protocol === "http:" || u.protocol === "https:") ? u.href : ""; } catch { return ""; }
 }
 function renderRich(text) {
-  let clean = cleanPartialPill(text || "");
-  let out = escapeHtml(clean);
+  let raw = cleanPartialPill(text || "");
   const blocks = [];
-  out = out.replace(/```(\w*)\n([\s\S]*?)```/g, (m, lang, code) => {
+  raw = raw.replace(/\x60\x60\x60([a-zA-Z0-9_+-]*)\s*\n([\s\S]*?)\x60\x60\x60/g, (m, lang, code) => {
     const id = blocks.length;
-    blocks.push({ lang: (lang || "code").toLowerCase(), code: code });
-    return "@@CODE" + id + "@@";
+    blocks.push({ lang: lang || "code", code });
+    return "DARKCODETOKEN" + id + "ENDTOKEN";
   });
+  let out = escapeHtml(raw);
   out = out.replace(/\[pill:(ok|success|green|error|danger|red|warn|warning|yellow|info|blue|gray)[\|:]([^\]]+)\]/gi, (m, kind, label) => {
     const k = kind.toLowerCase();
-    let cls = "pill-gray";
-    if (["ok","success","green"].includes(k)) cls = "pill-ok";
-    if (["error","danger","red"].includes(k)) cls = "pill-danger";
-    if (["warn","warning","yellow"].includes(k)) cls = "pill-warn";
-    if (["info","blue"].includes(k)) cls = "pill-info";
+    const cls = ["ok","success","green"].includes(k) ? "pill-ok" : ["error","danger","red"].includes(k) ? "pill-danger" : ["warn","warning","yellow"].includes(k) ? "pill-warn" : ["info","blue"].includes(k) ? "pill-info" : "pill-gray";
     return '<span class="pill ' + cls + '">' + label.trim() + '</span>';
   });
-  out = out.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
-  out = out.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+  out = out.replace(/^###\s+(.+)$/gm, "<h3>$1</h3>").replace(/^##\s+(.+)$/gm, "<h2>$1</h2>").replace(/^#\s+(.+)$/gm, "<h1>$1</h1>");
+  out = out.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\*(.+?)\*/g, "<em>$1</em>");
+  out = out.replace(/\x60([^\x60\n]+)\x60/g, "<code class=\"inline-code\">$1</code>");
+  out = out.replace(/(^|\n)\s*[-*]\s+([^\n]+)/g, "$1<span class=\"md-list-item\">• $2</span>");
+  out = out.replace(/(^|\n)\s*(\d+)\.\s+([^\n]+)/g, "$1<span class=\"md-list-item\">$2. $3</span>");
+  out = out.replace(/(https?:\/\/[^\s<]+)/g, (rawUrl) => {
+    let label = rawUrl;
+    let tail = "";
+    while (/[),.!?;:]$/.test(label)) { tail = label.slice(-1) + tail; label = label.slice(0, -1); }
+    const url = safeHttpUrl(label);
+    if (!url) return rawUrl;
+    const escaped = escapeHtml(url);
+    const link = '<a href="' + escaped + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(label) + '</a>';
+    const lower = url.toLowerCase();
+    if (/\.(png|jpe?g|gif|webp|avif)(\?.*)?$/.test(lower)) return '<span class="media-link-preview"><a href="' + escaped + '" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="' + escaped + '" alt="Linked image preview"></a>' + link + '</span>' + tail;
+    if (/\.(mp4|webm|ogg|mov|m4v)(\?.*)?$/.test(lower)) return '<span class="media-link-preview"><video controls playsinline preload="metadata" src="' + escaped + '"></video>' + link + '</span>' + tail;
+    return link + tail;
+  });
   out = out.replace(/\n/g, "<br>");
-  out = out.replace(/@@CODE(\d+)@@/g, (m, id) => {
-    const b = blocks[Number(id)];
-    const safeCode = b.code.replace(/`/g, "").replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\n/g, "\\n");
-    const copyIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
-    return '<div class="code-block"><div class="code-head"><span class="code-lang">' + escapeHtml(b.lang) + '</span><button class="code-copy" aria-label="Copy code" onclick="copyCodeBlock(this, \'' + safeCode + '\')">' + copyIcon + '</button></div><pre><code>' + b.code + '</code></pre></div>';
+  out = out.replace(/DARKCODETOKEN(\d+)ENDTOKEN/g, (m, id) => {
+    const block = blocks[Number(id)];
+    if (!block) return "";
+    const code = escapeHtml(block.code);
+    const copyValue = escapeHtml(block.code);
+    return '<div class="code-block"><div class="code-head"><span class="code-lang">' + escapeHtml(block.lang) + '</span><button class="code-copy" type="button" aria-label="Copy code" data-code-copy="' + copyValue + '"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div><pre><code>' + code + '</code></pre></div>';
   });
   return out;
 }
@@ -291,6 +279,8 @@ function startNewChat() {
   currentChat = null;
   editingIndex = -1;
   pendingImage = null;
+  if (pendingVideo && pendingVideo.url) URL.revokeObjectURL(pendingVideo.url);
+  pendingVideo = null;
   messagesEl.innerHTML = "";
   if (welcomeScreen) welcomeScreen.classList.remove("hidden");
   if (mainEl) mainEl.classList.remove("chatting");
@@ -628,26 +618,39 @@ function stopLiveVoice() {
 function pickFile(accept, isPhoto) {
   const input = document.createElement("input");
   input.type = "file";
-  input.accept = accept;
+  input.accept = accept || "image/*,video/*,.txt,.md,.csv,.json,.js,.html,.css";
   if (isPhoto) input.capture = "environment";
-  input.onchange = () => {
-    const file = input.files[0];
+  input.onchange = async () => {
+    const file = input.files && input.files[0];
     if (!file) return;
+    if (file.size > 8 * 1024 * 1024) { showToast("Please choose a file smaller than 8 MB."); return; }
     if (file.type.startsWith("image/")) {
       const reader = new FileReader();
       reader.onload = () => {
-        pendingImage = { name: file.name, data: reader.result };
+        pendingImage = { name: file.name, mimeType: file.type, data: reader.result };
         userInput.value = (userInput.value + " [Photo: " + file.name + "]").trim();
-        resizeInput();
-        updateInputButtons();
-        showToast("Photo attached, ask what is in it");
+        resizeInput(); updateInputButtons(); showToast("Image attached. Ask DARK GPT about it.");
       };
+      reader.onerror = () => showToast("Could not read this image.");
       reader.readAsDataURL(file);
-    } else {
-      userInput.value = (userInput.value + " [Attached: " + file.name + "]").trim();
-      resizeInput();
-      updateInputButtons();
+      return;
     }
+    if (file.type.startsWith("video/")) {
+      if (pendingVideo && pendingVideo.url) URL.revokeObjectURL(pendingVideo.url);
+      pendingVideo = { name: file.name, type: file.type, url: URL.createObjectURL(file) };
+      userInput.value = (userInput.value + " [Video attached: " + file.name + "]").trim();
+      resizeInput(); updateInputButtons(); showToast("Video attached for in-chat playback.");
+      return;
+    }
+    if (file.type.startsWith("text/") || /\.(txt|md|csv|json|js|html|css|xml|py|ts|tsx|jsx|sql)$/i.test(file.name)) {
+      try {
+        const content = await file.text();
+        userInput.value = (userInput.value + "\n\n[File: " + file.name + "]\n" + content.slice(0, 30000)).trim();
+        resizeInput(); updateInputButtons(); showToast("Text file added to your message.");
+      } catch { showToast("Could not read this file."); }
+      return;
+    }
+    showToast("This file type cannot be read here. Attach an image, video, or text/code file.");
   };
   input.click();
 }
@@ -680,7 +683,13 @@ async function sendMessage(overrideText, isRetry) {
   if (mainEl) mainEl.classList.add("chatting");
   if (!isRetry) {
     const idx = currentChat.messages.length;
-    addMessageToUI("user", text, idx);
+    const userBubble = addMessageToUI("user", text, idx);
+    if (pendingImage && userBubble) {
+      const preview = document.createElement("img"); preview.className = "user-media-preview"; preview.alt = pendingImage.name || "Attached image"; preview.src = pendingImage.data; userBubble.appendChild(preview);
+    }
+    if (pendingVideo && userBubble) {
+      const preview = document.createElement("video"); preview.className = "user-media-preview"; preview.controls = true; preview.playsInline = true; preview.src = pendingVideo.url; userBubble.appendChild(preview);
+    }
     currentChat.messages.push({ role: "user", text });
     userInput.value = "";
     resizeInput();
@@ -720,7 +729,7 @@ async function sendMessage(overrideText, isRetry) {
     const res = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ model: currentModel, messages: currentChat.messages }),
+      body: JSON.stringify({ model: currentModel, messages: currentChat.messages, image: pendingImage ? { name: pendingImage.name, mimeType: pendingImage.mimeType, data: pendingImage.data } : null }),
       signal: abortCtrl.signal
     });
     if (!res.ok) {
@@ -782,6 +791,7 @@ async function sendMessage(overrideText, isRetry) {
   renderHistory(searchHistory ? searchHistory.value : "");
   isGenerating = false;
   pendingImage = null;
+  if (pendingVideo && pendingVideo.url) { URL.revokeObjectURL(pendingVideo.url); pendingVideo = null; }
   if (localStorage.getItem("dark_nova_auto_speak") === "on") speakBixby(fullText);
 }
 function setupKeyboardLift() {
@@ -819,8 +829,7 @@ if (searchTopBtn) searchTopBtn.addEventListener("click", () => {
 document.querySelectorAll("[data-feature]").forEach(btn => {
   btn.addEventListener("click", () => {
     const name = btn.dataset.feature || "Feature";
-    const label = name[0].toUpperCase() + name.slice(1);
-    showToast(label + " coming soon - its own folder next");
+    openFeature(name);
   });
 });
 const collapseBtn = document.getElementById("collapseBtn");
@@ -832,13 +841,13 @@ const menuBtn = document.getElementById("menuBtn");
 if (menuBtn) menuBtn.addEventListener("click", openSidebar);
 if (sidebarOverlay) sidebarOverlay.addEventListener("click", closeSidebar);
 const helpBtn = document.getElementById("helpBtn");
-if (helpBtn) helpBtn.addEventListener("click", () => { window.location.href = "settings/settings.html"; });
+if (helpBtn) helpBtn.addEventListener("click", () => { window.location.href = "/settings/settings.html"; });
 const settingsBtn = document.getElementById("settingsBtn");
-if (settingsBtn) settingsBtn.addEventListener("click", () => { window.location.href = "settings/settings.html"; });
+if (settingsBtn) settingsBtn.addEventListener("click", () => { window.location.href = "/settings/settings.html"; });
 const moreBtn = document.getElementById("moreBtn");
-if (moreBtn) moreBtn.addEventListener("click", () => { window.location.href = "settings/settings.html"; });
+if (moreBtn) moreBtn.addEventListener("click", () => { window.location.href = "/settings/settings.html"; });
 const userAvatar = document.getElementById("userAvatar");
-if (userAvatar) userAvatar.addEventListener("click", () => { window.location.href = "settings/settings.html"; });
+if (userAvatar) userAvatar.addEventListener("click", () => { window.location.href = "/settings/settings.html"; });
 const plusBtn = document.getElementById("plusBtn");
 if (plusBtn) plusBtn.addEventListener("click", () => pickFile("image/*,.pdf,.txt", false));
 let touchStartX = 0;
@@ -855,7 +864,7 @@ if (liveClose) liveClose.addEventListener("click", stopLiveVoice);
 const liveStop = document.getElementById("liveStop");
 if (liveStop) liveStop.addEventListener("click", stopLiveVoice);
 const micPlus = document.getElementById("micPlusBtn");
-if (micPlus) micPlus.addEventListener("click", () => pickFile("image/*,.pdf,.txt", false));
+if (micPlus) micPlus.addEventListener("click", () => pickFile("image/*,video/*,.txt,.md,.csv,.json,.js,.html,.css,.py,.ts,.sql", false));
 const micCam = document.getElementById("micCameraBtn");
 if (micCam) micCam.addEventListener("click", () => pickFile("image/*", true));
 const micToggle = document.getElementById("micToggleBtn");
@@ -963,3 +972,107 @@ renderHistory();
 updateInputButtons();
 resizeInput();
 setupKeyboardLift();
+
+function openFeature(name) {
+  const title = name.charAt(0).toUpperCase() + name.slice(1);
+  let modal = document.getElementById("featureModal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "featureModal";
+    modal.className = "feature-modal";
+    modal.innerHTML = '<section class="feature-sheet"><header><h2 id="featureTitle"></h2><button type="button" id="featureClose" aria-label="Close">×</button></header><div id="featureBody"></div></section>';
+    document.body.appendChild(modal);
+    modal.addEventListener("click", (event) => { if (event.target === modal) modal.classList.remove("open"); });
+    modal.querySelector("#featureClose").addEventListener("click", () => modal.classList.remove("open"));
+  }
+  const body = modal.querySelector("#featureBody");
+  modal.querySelector("#featureTitle").textContent = title;
+  body.innerHTML = "";
+  const addButton = (label, action) => {
+    const button = document.createElement("button"); button.className = "feature-action"; button.textContent = label; button.addEventListener("click", action); body.appendChild(button); return button;
+  };
+  const addText = (text) => { const p = document.createElement("p"); p.className = "feature-description"; p.textContent = text; body.appendChild(p); };
+  if (name === "images") {
+    addText("Create an image from a text prompt. Image generation uses the configured image service available to this browser.");
+    const input = document.createElement("textarea"); input.className = "feature-input"; input.placeholder = "Describe the image you want to create..."; body.appendChild(input);
+    addButton("Create image", () => { if (!input.value.trim()) return; userInput.value = input.value.trim(); modal.classList.remove("open"); updateInputButtons(); sendMessage(); });
+  } else if (name === "library") {
+    const chats = typeof getAllChats === "function" ? getAllChats() : [];
+    if (!chats.length) addText("Your saved conversations will appear here.");
+    chats.slice(0, 30).forEach(chat => addButton(chat.title || "New chat", () => { modal.classList.remove("open"); loadChat(chat.id); }));
+  } else if (name === "customize") {
+    addText("Personalize the DARK GPT interface, model, voice, language, and chat history.");
+    addButton("Open settings", () => { window.location.href = "/settings/settings.html"; });
+  } else if (name === "projects") {
+    addText("Create local project workspaces to group your own project notes on this device.");
+    const input = document.createElement("input"); input.className = "feature-input"; input.placeholder = "Project name"; body.appendChild(input);
+    const key = "dark_gpt_projects";
+    let projects = []; try { projects = JSON.parse(localStorage.getItem(key) || "[]"); } catch {}
+    addButton("Create project", () => { const value = input.value.trim(); if (!value) return; projects.unshift({ id: Date.now().toString(), name: value, createdAt: Date.now() }); localStorage.setItem(key, JSON.stringify(projects)); modal.classList.remove("open"); showToast("Project saved on this device."); });
+    projects.forEach(project => addText(project.name));
+  } else if (name === "remote") {
+    addText("Open a website in a new browser tab. External websites may require their own sign-in.");
+    const input = document.createElement("input"); input.className = "feature-input"; input.type = "url"; input.placeholder = "https://example.com"; body.appendChild(input);
+    addButton("Open URL", () => { const url = safeHttpUrl(input.value.trim()); if (!url) { showToast("Enter a valid http or https URL."); return; } window.open(url, "_blank", "noopener,noreferrer"); modal.classList.remove("open"); });
+  } else if (name === "explore") {
+    addText("Start with a prompt, then continue the conversation naturally.");
+    ["Explain a difficult topic with examples","Build a responsive website step by step","Review and debug this code","Create a business plan","Summarize a document I attach"].forEach(prompt => addButton(prompt, () => { userInput.value = prompt; modal.classList.remove("open"); updateInputButtons(); userInput.focus(); }));
+  }
+  modal.classList.add("open");
+}
+if (messagesEl) messagesEl.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-code-copy]");
+  if (!button) return;
+  const code = button.getAttribute("data-code-copy") || "";
+  window.copyCodeBlock(button, code);
+});
+
+function openFeature(name) {
+  const title = name.charAt(0).toUpperCase() + name.slice(1);
+  let modal = document.getElementById("featureModal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "featureModal";
+    modal.className = "feature-modal";
+    modal.innerHTML = '<section class="feature-sheet"><header><h2 id="featureTitle"></h2><button type="button" id="featureClose" aria-label="Close">×</button></header><div id="featureBody"></div></section>';
+    document.body.appendChild(modal);
+    modal.addEventListener("click", event => { if (event.target === modal) modal.classList.remove("open"); });
+    modal.querySelector("#featureClose").addEventListener("click", () => modal.classList.remove("open"));
+  }
+  const body = modal.querySelector("#featureBody");
+  modal.querySelector("#featureTitle").textContent = title;
+  body.innerHTML = "";
+  const addText = value => { const p = document.createElement("p"); p.className = "feature-description"; p.textContent = value; body.appendChild(p); };
+  const addButton = (label, action) => { const b = document.createElement("button"); b.className = "feature-action"; b.textContent = label; b.addEventListener("click", action); body.appendChild(b); };
+  if (name === "images") {
+    addText("Describe an image and create it from this chat.");
+    const input = document.createElement("textarea"); input.className = "feature-input"; input.placeholder = "Describe the image..."; body.appendChild(input);
+    addButton("Create image", () => { if (!input.value.trim()) return; userInput.value = input.value.trim(); modal.classList.remove("open"); updateInputButtons(); sendMessage(); });
+  } else if (name === "library") {
+    const chats = typeof getAllChats === "function" ? getAllChats() : [];
+    if (!chats.length) addText("Saved chats will appear here on this device.");
+    chats.slice(0, 30).forEach(chat => addButton(chat.title || "New chat", () => { modal.classList.remove("open"); loadChat(chat.id); }));
+  } else if (name === "customize") {
+    addText("Change your theme, model, voice, language, and history settings.");
+    addButton("Open settings", () => { window.location.href = "/settings/settings.html"; });
+  } else if (name === "projects") {
+    addText("Projects are saved locally in this browser.");
+    const input = document.createElement("input"); input.className = "feature-input"; input.placeholder = "Project name"; body.appendChild(input);
+    const key = "dark_gpt_projects"; let projects = []; try { projects = JSON.parse(localStorage.getItem(key) || "[]"); } catch {}
+    addButton("Create project", () => { const name = input.value.trim(); if (!name) return; projects.unshift({ id: Date.now().toString(), name, createdAt: Date.now() }); localStorage.setItem(key, JSON.stringify(projects)); modal.classList.remove("open"); showToast("Project saved."); });
+    projects.forEach(project => addText(project.name));
+  } else if (name === "remote") {
+    addText("Open an external website in a new browser tab.");
+    const input = document.createElement("input"); input.className = "feature-input"; input.type = "url"; input.placeholder = "https://example.com"; body.appendChild(input);
+    addButton("Open URL", () => { const url = safeHttpUrl(input.value.trim()); if (!url) { showToast("Enter a valid http or https URL."); return; } window.open(url, "_blank", "noopener,noreferrer"); modal.classList.remove("open"); });
+  } else if (name === "explore") {
+    addText("Try a starter prompt.");
+    ["Explain a difficult topic with examples","Build a responsive website","Review and debug this code","Create a business plan","Summarize a document I attach"].forEach(prompt => addButton(prompt, () => { userInput.value = prompt; modal.classList.remove("open"); updateInputButtons(); userInput.focus(); }));
+  }
+  modal.classList.add("open");
+}
+if (messagesEl) messagesEl.addEventListener("click", event => {
+  const button = event.target.closest("[data-code-copy]");
+  if (!button) return;
+  window.copyCodeBlock(button, button.getAttribute("data-code-copy") || "");
+});
