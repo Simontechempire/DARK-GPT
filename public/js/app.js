@@ -96,7 +96,7 @@ window.copyCodeBlock = async function(btn, codeText) {
   } catch { showToast("Clipboard permission was blocked by the browser."); }
 };
 function safeHttpUrl(value) {
-  try { const u = new URL(value); return (u.protocol === "http:" || u.protocol === "https:") ? u.href : ""; } catch { return ""; }
+  try { const u = new URL(String(value || "").replace(/&amp;/g, "&")); return (u.protocol === "http:" || u.protocol === "https:") ? u.href : ""; } catch { return ""; }
 }
 function renderRich(text) {
   let raw = cleanPartialPill(text || "");
@@ -716,8 +716,6 @@ async function sendMessage(overrideText, isRetry) {
     return;
   }
   jumpToBottom();
-  const needsSearch = isNewsQuestion(text);
-  if (needsSearch && searchingBar) searchingBar.classList.remove("hidden");
   const aiBubble = addMessageToUI("ai", "", currentChat.messages.length);
   const aiWrap = aiBubble.querySelector(".ai-text-wrap");
   if (aiWrap) aiWrap.innerHTML = '<div class="typing-dots"><span></span><span></span><span></span></div>';
@@ -791,7 +789,7 @@ async function sendMessage(overrideText, isRetry) {
   renderHistory(searchHistory ? searchHistory.value : "");
   isGenerating = false;
   pendingImage = null;
-  if (pendingVideo && pendingVideo.url) { URL.revokeObjectURL(pendingVideo.url); pendingVideo = null; }
+  pendingVideo = null;
   if (localStorage.getItem("dark_nova_auto_speak") === "on") speakBixby(fullText);
 }
 function setupKeyboardLift() {
@@ -965,7 +963,7 @@ if (translateMenu) translateMenu.querySelectorAll("button").forEach(b => {
   });
 });
 if (searchHistory) searchHistory.addEventListener("input", () => renderHistory(searchHistory.value));
-if (currentModelEl) currentModelEl.textContent = currentModel === "groq" ? "Groq Fast" : "Gemini Smart";
+if (currentModelEl) currentModelEl.textContent = modelLabel(currentModel);
 if (window.applyTheme) window.applyTheme();
 applyUserColor();
 renderHistory();
@@ -1025,54 +1023,4 @@ if (messagesEl) messagesEl.addEventListener("click", (event) => {
   if (!button) return;
   const code = button.getAttribute("data-code-copy") || "";
   window.copyCodeBlock(button, code);
-});
-
-function openFeature(name) {
-  const title = name.charAt(0).toUpperCase() + name.slice(1);
-  let modal = document.getElementById("featureModal");
-  if (!modal) {
-    modal = document.createElement("div");
-    modal.id = "featureModal";
-    modal.className = "feature-modal";
-    modal.innerHTML = '<section class="feature-sheet"><header><h2 id="featureTitle"></h2><button type="button" id="featureClose" aria-label="Close">×</button></header><div id="featureBody"></div></section>';
-    document.body.appendChild(modal);
-    modal.addEventListener("click", event => { if (event.target === modal) modal.classList.remove("open"); });
-    modal.querySelector("#featureClose").addEventListener("click", () => modal.classList.remove("open"));
-  }
-  const body = modal.querySelector("#featureBody");
-  modal.querySelector("#featureTitle").textContent = title;
-  body.innerHTML = "";
-  const addText = value => { const p = document.createElement("p"); p.className = "feature-description"; p.textContent = value; body.appendChild(p); };
-  const addButton = (label, action) => { const b = document.createElement("button"); b.className = "feature-action"; b.textContent = label; b.addEventListener("click", action); body.appendChild(b); };
-  if (name === "images") {
-    addText("Describe an image and create it from this chat.");
-    const input = document.createElement("textarea"); input.className = "feature-input"; input.placeholder = "Describe the image..."; body.appendChild(input);
-    addButton("Create image", () => { if (!input.value.trim()) return; userInput.value = input.value.trim(); modal.classList.remove("open"); updateInputButtons(); sendMessage(); });
-  } else if (name === "library") {
-    const chats = typeof getAllChats === "function" ? getAllChats() : [];
-    if (!chats.length) addText("Saved chats will appear here on this device.");
-    chats.slice(0, 30).forEach(chat => addButton(chat.title || "New chat", () => { modal.classList.remove("open"); loadChat(chat.id); }));
-  } else if (name === "customize") {
-    addText("Change your theme, model, voice, language, and history settings.");
-    addButton("Open settings", () => { window.location.href = "/settings/settings.html"; });
-  } else if (name === "projects") {
-    addText("Projects are saved locally in this browser.");
-    const input = document.createElement("input"); input.className = "feature-input"; input.placeholder = "Project name"; body.appendChild(input);
-    const key = "dark_gpt_projects"; let projects = []; try { projects = JSON.parse(localStorage.getItem(key) || "[]"); } catch {}
-    addButton("Create project", () => { const name = input.value.trim(); if (!name) return; projects.unshift({ id: Date.now().toString(), name, createdAt: Date.now() }); localStorage.setItem(key, JSON.stringify(projects)); modal.classList.remove("open"); showToast("Project saved."); });
-    projects.forEach(project => addText(project.name));
-  } else if (name === "remote") {
-    addText("Open an external website in a new browser tab.");
-    const input = document.createElement("input"); input.className = "feature-input"; input.type = "url"; input.placeholder = "https://example.com"; body.appendChild(input);
-    addButton("Open URL", () => { const url = safeHttpUrl(input.value.trim()); if (!url) { showToast("Enter a valid http or https URL."); return; } window.open(url, "_blank", "noopener,noreferrer"); modal.classList.remove("open"); });
-  } else if (name === "explore") {
-    addText("Try a starter prompt.");
-    ["Explain a difficult topic with examples","Build a responsive website","Review and debug this code","Create a business plan","Summarize a document I attach"].forEach(prompt => addButton(prompt, () => { userInput.value = prompt; modal.classList.remove("open"); updateInputButtons(); userInput.focus(); }));
-  }
-  modal.classList.add("open");
-}
-if (messagesEl) messagesEl.addEventListener("click", event => {
-  const button = event.target.closest("[data-code-copy]");
-  if (!button) return;
-  window.copyCodeBlock(button, button.getAttribute("data-code-copy") || "");
 });

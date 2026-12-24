@@ -28,5 +28,5 @@ document.getElementById("aboutHelpBtn").addEventListener("click", () => {
 });
 
 document.getElementById("aboutContactBtn").addEventListener("click", () => {
-  showPopup("Contact DARK GPT Labs", "Email and WhatsApp coming soon.<br><br>We are building this for you.<br><br>Built in Uganda, for the world.");
+  showPopup("Contact FACELESS TECH", "Contact details are not configured in this release. Use the DARK GPT project repository for support.");
 });

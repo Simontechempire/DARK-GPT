@@ -263,3 +263,8 @@ input, textarea { font-family: inherit; }
 .feature-input { display:block; width:100%; min-height:48px; padding:12px; margin:12px 0; border:1px solid #45484d; border-radius:12px; background:#101112; color:#fff; font:inherit; }
 .feature-input:focus { outline:2px solid #8ab4f8; outline-offset:1px; }
 @media(max-width:600px) { .messages { padding: 16px 14px 24px !important; gap: 26px !important; } .msg.ai .bubble { font-size:16px !important; } .feature-modal { padding:0; } .feature-sheet { border-radius:22px 22px 0 0; width:100%; } }
+
+.user-media-preview { display:block; max-width:min(100%,520px); max-height:420px; border-radius:14px; margin-top:10px; object-fit:contain; }
+.msg.user .bubble { overflow-wrap:anywhere; }
+.msg.ai .bubble p { margin: 0 0 12px; }
+.msg.ai .bubble p:last-child { margin-bottom: 0; }
