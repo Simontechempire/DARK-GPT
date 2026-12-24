@@ -194,6 +194,7 @@ app.post("/api/chat", async (req, res) => {
   let streamStarted = false;
   let outputLength = 0;
   res.on("close", () => { if (!res.writableEnded) controller.abort(); });
+  let lastProviderError = "";
   try {
     for (const provider of providers) {
       try {
@@ -215,6 +216,7 @@ app.post("/api/chat", async (req, res) => {
         }
       } catch (error) {
         if (controller.signal.aborted) throw error;
+        lastProviderError = provider.name + ": " + (error.message || "Unknown provider error");
         console.error("DARK GPT provider failed:", provider.name, error.message);
         if (streamStarted) {
           res.write("data: " + JSON.stringify({ error: "The connection was interrupted while generating the answer." }) + "\n\n");
@@ -223,7 +225,7 @@ app.post("/api/chat", async (req, res) => {
         }
       }
     }
-    if (!streamStarted) return res.status(502).json({ error: "All configured providers failed. Check provider credits, model access, and Render logs." });
+    if (!streamStarted) return res.status(502).json({ error: lastProviderError ? "AI provider failed — " + lastProviderError : "All configured providers failed. Check provider configuration." });
   } catch (error) {
     if (!res.headersSent) return res.status(504).json({ error: error.message || "The AI request timed out." });
     if (!res.writableEnded) {
