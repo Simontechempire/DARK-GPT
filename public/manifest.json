@@ -1,7 +1,7 @@
 {
-  "name": "Dark Nova AI",
-  "short_name": "Dark Nova",
-  "description": "Dark Nova AI - Ask anything, code, create images, and chat like ChatGPT",
+  "name": "DARK GPT",
+  "short_name": "DARK GPT",
+  "description": "DARK GPT - Ask anything, code, create images, and chat like ChatGPT",
   "id": "/",
   "start_url": "/",
   "scope": "/",
@@ -41,7 +41,7 @@
     {
       "name": "New Chat",
       "short_name": "New Chat",
-      "description": "Start a new chat with Dark Nova",
+      "description": "Start a new chat with DARK GPT",
       "url": "/?new=1",
       "icons": [
         {
@@ -54,7 +54,7 @@
     {
       "name": "Settings",
       "short_name": "Settings",
-      "description": "Open Dark Nova settings",
+      "description": "Open DARK GPT settings",
       "url": "/settings/settings.html",
       "icons": [
         {

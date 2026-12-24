@@ -1,5 +1,5 @@
 document.getElementById("aboutBackBtn").addEventListener("click", () => {
-  window.location.href = "settings.html";
+  window.location.href = "/settings/settings.html";
 });
 
 // Nice popup instead of alert()
@@ -24,7 +24,7 @@ function showPopup(title, text) {
 }
 
 document.getElementById("aboutHelpBtn").addEventListener("click", () => {
-  showPopup("How to use DARK GPT", "Tap <b>New Chat</b> to start.<br><br>Tap <b>Mic</b> to speak.<br>Tap the <b>blue button</b> for live voice.<br><br>Long press your message to Edit. Swipe to open menu.");
+  showPopup("How to use DARK GPT", "Tap <b>New Chat</b> to start.<br><br>Tap <b>Mic</b> to speak.<br>Use the voice controls to speak replies with your device voice engine.<br><br>Long press your message to Edit. Swipe to open menu.");
 });
 
 document.getElementById("aboutContactBtn").addEventListener("click", () => {

@@ -1,7 +1,11 @@
-const CACHE_NAME = "dark-nova-v2";
+const CACHE_NAME = "dark-gpt-v3";
 const FILES_TO_CACHE = [
   "/",
-  "/Index.html",
+  "/index.html",
+  "/settings/settings.html",
+  "/settings/settings.css",
+  "/settings/settings.js",
+  "/settings/voices/voice.js",
   "/manifest.json",
   "/css/style.css",
   "/css/images.css",

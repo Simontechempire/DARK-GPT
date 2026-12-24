@@ -125,6 +125,7 @@ app.get("/api/health", (_req, res) => {
     name: "DARK GPT",
     status: "online",
     fallbackOrder: ["darkgpt.live", "groq", "gemini"],
+    modelModes: { auto: "DarkGPT → Groq → Gemini", groq: "Groq → DarkGPT → Gemini", gemini: "Gemini → DarkGPT → Groq" },
     configuredProviders: {
       darkgpt: Boolean(process.env.DARKGPT_API_KEY),
       groq: Boolean(process.env.GROQ_API_KEY),
@@ -160,7 +161,9 @@ app.post("/api/chat", async (req, res) => {
     return res.status(400).json({ error: "Send a user message before requesting a response." });
   }
 
-  const configured = PROVIDERS.filter((provider) => Boolean(provider.key()));
+  const requestedModel = ["auto", "darkgpt", "groq", "gemini"].includes(String(req.body?.model || "auto").toLowerCase()) ? String(req.body?.model || "auto").toLowerCase() : "auto";
+  const providerOrder = requestedModel === "groq" ? ["groq", "darkgpt.live", "gemini"] : requestedModel === "gemini" ? ["gemini", "darkgpt.live", "groq"] : ["darkgpt.live", "groq", "gemini"];
+  const configured = providerOrder.map((name) => PROVIDERS.find((provider) => provider.name === name)).filter((provider) => provider && Boolean(provider.key()));
   if (!configured.length) {
     return res.status(503).json({
       error: "No AI provider API keys are configured. Add DARKGPT_API_KEY, GROQ_API_KEY, or GEMINI_API_KEY in Render."

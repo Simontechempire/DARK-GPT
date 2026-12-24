@@ -1,5 +1,5 @@
 let currentChat = null;
-let currentModel = localStorage.getItem("dark_nova_model") || "gemini";
+let currentModel = localStorage.getItem("dark_nova_model") || "auto";
 let isGenerating = false;
 let abortCtrl = null;
 let longPressTimer = null;
@@ -31,6 +31,8 @@ const micBtn = document.getElementById("micBtn");
 const modelBtn = document.getElementById("modelBtn");
 const modelMenu = document.getElementById("modelMenu");
 const currentModelEl = document.getElementById("currentModel");
+function modelLabel(model) { return model === "groq" ? "Groq Fast" : model === "gemini" ? "Gemini Smart" : "DARK GPT Auto"; }
+if (currentModelEl) currentModelEl.textContent = modelLabel(currentModel);
 const searchingBar = document.getElementById("searchingBar");
 const liveScreen = document.getElementById("liveScreen");
 const liveText = document.getElementById("liveText");
@@ -721,6 +723,12 @@ async function sendMessage(overrideText, isRetry) {
       body: JSON.stringify({ model: currentModel, messages: currentChat.messages }),
       signal: abortCtrl.signal
     });
+    if (!res.ok) {
+      let detail = "";
+      try { const payload = await res.json(); detail = payload.error || payload.message || ""; } catch {}
+      throw new Error(detail || ("Server returned HTTP " + res.status + ". Check provider keys and server logs."));
+    }
+    if (!res.body) throw new Error("The server returned an empty response.");
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buf = "";
@@ -752,8 +760,8 @@ async function sendMessage(overrideText, isRetry) {
       }
       if (fullText && fullText.startsWith("DARK GPT")) break;
     }
-  } catch {
-    if (fullText === "") fullText = "Connection failed. Check your Render ENV keys and try again.";
+  } catch (error) {
+    if (fullText === "") fullText = error && error.name === "AbortError" ? "Request cancelled." : ((error && error.message) || "Connection failed. Check your internet connection and Render deployment.");
   }
   await new Promise(resolve => {
     const check = setInterval(() => {
@@ -888,7 +896,7 @@ if (modelMenu) modelMenu.querySelectorAll(".model-option").forEach(opt => {
     e.stopPropagation();
     currentModel = opt.dataset.model;
     localStorage.setItem("dark_nova_model", currentModel);
-    if (currentModelEl) currentModelEl.textContent = opt.dataset.model === "groq" ? "Groq Fast" : "Gemini Smart";
+    if (currentModelEl) currentModelEl.textContent = modelLabel(currentModel);
     modelMenu.querySelectorAll(".model-option").forEach(o => o.classList.remove("active"));
     opt.classList.add("active");
     modelMenu.classList.add("hidden");

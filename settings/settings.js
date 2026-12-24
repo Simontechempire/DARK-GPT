@@ -31,7 +31,7 @@ if (backBtn) {
     if (currentPage) {
       showList();
     } else {
-      window.location.href = "../Index.html";
+      window.location.href = "/";
     }
   });
 }
@@ -118,14 +118,18 @@ const savedColor = localStorage.getItem("dark_nova_user_color") || "#ffffff";
 document.querySelectorAll(".appearance-color").forEach(b => {
   b.classList.toggle("selected", b.dataset.color === savedColor);
 });
+const modelSummary = document.getElementById("modelSummary");
+function modelName(model) { return model === "groq" ? "Groq Fast" : model === "gemini" ? "Gemini Smart" : "DARK GPT Auto"; }
+if (modelSummary) modelSummary.textContent = modelName(savedModel);
 document.querySelectorAll("[data-model]").forEach(btn => {
   btn.addEventListener("click", () => {
     document.querySelectorAll("[data-model]").forEach(b => b.classList.remove("active"));
     btn.classList.add("active");
     localStorage.setItem("dark_nova_model", btn.dataset.model);
+    if (modelSummary) modelSummary.textContent = modelName(btn.dataset.model);
   });
 });
-const savedModel = localStorage.getItem("dark_nova_model") || "gemini";
+const savedModel = localStorage.getItem("dark_nova_model") || "auto";
 document.querySelectorAll("[data-model]").forEach(b => {
   b.classList.toggle("active", b.dataset.model === savedModel);
 });
@@ -172,11 +176,28 @@ if (clearBtn) {
       for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k) keys.push(k); }
       keys.forEach(k => { if (k.startsWith("dark_nova_chats") || k.startsWith("dark_nova_history") || k.startsWith("dark_nova_progress_") || k === "dark_nova_last_chat_id") localStorage.removeItem(k); });
       localStorage.removeItem("dark_nova_chats");
-      localStorage.removeItem("dark_nova_history_v1");
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && (key.startsWith("dark_nova_progress_") || key === "dark_nova_chats" || key === "dark_nova_history_v1" || key === "dark_nova_last_chat_id")) keys.push(key);
+      }
+      keys.forEach(key => localStorage.removeItem(key));
+      const count = document.getElementById("historyCount");
+      if (count) count.textContent = "0 chats saved on this device.";
       div.remove();
       if (window.showToast) window.showToast("History cleared");
     };
   });
+}
+const stopVoiceBtn = document.getElementById("stopVoiceBtn");
+if (stopVoiceBtn) stopVoiceBtn.addEventListener("click", () => {
+  if (window.stopVoice) window.stopVoice();
+  else if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+});
+const historyCount = document.getElementById("historyCount");
+if (historyCount) {
+  try { const chats = JSON.parse(localStorage.getItem("dark_nova_chats") || "[]"); historyCount.textContent = (Array.isArray(chats) ? chats.length : 0) + " chats saved on this device."; }
+  catch { historyCount.textContent = "0 chats saved on this device."; }
 }
 renderVoices();
 showList();
