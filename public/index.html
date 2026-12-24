@@ -2,174 +2,256 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>DARK GPT — Faceless Tech</title>
-<!-- FIXED: absolute path + version to bust cache -->
-<link rel="stylesheet" href="/style.css?v=1.0">
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Orbitron:wght@700&display=swap" rel="stylesheet">
-<!-- EMERGENCY INLINE CSS - if style.css fails, colours still work -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
+<title>Dark Nova AI</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="https://files.catbox.moe/gts242.jpg" type="image/jpeg">
+<link rel="apple-touch-icon" href="https://files.catbox.moe/gts242.jpg">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/images.css">
 <style>
-  body{background:#030804!important;color:#d1ffe8!important}
-  .app{background:#030804!important}
-  .sidebar{background:#040d06!important}
-  .main{background:#030804!important}
-  .topbar{background:#040d06!important}
-  .msg{background:#07110a!important;border:1px solid #1a3a28!important;color:#d1ffe8!important}
-  .msg.user{background:#150f2a!important;border-color:#a78bfa!important}
-  .input-box{background:#000!important;border:1px solid #00ff88!important}
-  .new-chat{background:#00ff88!important;color:#000!important}
-  .persona-btn.active{background:#00ff88!important;color:#000!important}
-  .welcome h1{color:#fff!important}
+.message.bot, .message.ai, .bot-message, .ai-message { background: transparent !important; background-color: transparent !important; color: #ffffff !important; border: none !important; box-shadow: none !important; }
+.message.bot .bubble, .message.ai .bubble { background: transparent !important; color: #ffffff !important; }
+.message.bot b, .message.bot strong, .message.ai b, .message.ai strong { color: #ffffff !important; font-weight: 700 !important; }
+.welcome { display: none !important; }
+.topbar { background: #000000 !important; box-shadow: none !important; border: none !important; }
+.typing-dots, .thinking-dots { display: flex !important; align-items: center; gap: 6px; padding: 10px 4px; }
+.typing-dots span, .thinking-dots span { width: 8px; height: 8px; border-radius: 50%; background: #8ab4f8; opacity: .6; animation: geminiDot 1.2s ease-in-out infinite; animation-delay: .6s; }
+.typing-dots span:nth-child(2), .thinking-dots span:nth-child(2) { animation-delay: .8s; }
+.typing-dots span:nth-child(3), .thinking-dots span:nth-child(3) { animation-delay: 1s; }
+@keyframes geminiDot { 0%,60%,100% { transform: translateY(0); opacity: .6; } 30% { transform: translateY(-6px); opacity: 1; } }
+.pill { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 13px; line-height: 1.4; font-weight: 600; white-space: nowrap; letter-spacing: .2px; }
+.pill-ok, .pill-green, .pill-success { background: rgba(34,197,94,.15); color: #4ade80; border: 1px solid rgba(34,197,94,.4); }
+.pill-danger, .pill-red, .pill-error { background: rgba(239,68,68,.15); color: #ff7b7b; border: 1px solid rgba(239,68,68,.4); }
+.pill-warn, .pill-yellow, .pill-warning { background: rgba(234,179,8,.15); color: #facc15; border: 1px solid rgba(234,179,8,.4); }
+.pill-info, .pill-blue { background: rgba(59,130,246,.15); color: #60a5fa; border: 1px solid rgba(59,130,246,.4); }
+.pill-gray { background: #2a2a2a; color: #ffffff; border: 1px solid #3a3a3a; }
+.edit-menu button { display: flex; align-items: center; gap: 12px; }
+.edit-menu button svg { flex-shrink: 0; }
+.edit-menu button span { flex: 1; }
+#deleteMsgBtn span { color: #ff6b6b; }
+.code-copy { width: 32px; height: 32px; min-width: 32px; border-radius: 8px; background: transparent !important; color: #e3e3e3 !important; padding: 0 !important; display: flex; align-items: center; justify-content: center; }
+.code-copy:hover { background: #2e2f30 !important; }
+.code-copy svg { width: 18px; height: 18px; }
+.msg.ai .bubble { font-size: 18px !important; line-height: 1.5 !important; color: #ffffff !important; font-weight: 400 !important; letter-spacing: 0 !important; }
+.msg.ai.finished .bubble { font-weight: 700 !important; color: #ffffff !important; }
+.msg.ai.finished .bubble p { line-height: 1.5 !important; margin-bottom: 20px !important; }
+.msg.ai.finished .bubble strong, .msg.ai.finished .bubble b, .msg.ai.finished .bubble h1, .msg.ai.finished .bubble h2, .msg.ai.finished .bubble h3 { font-weight: 700 !important; color: #ffffff !important; }
+.messages { max-width: 768px !important; margin: 0 auto !important; padding: 24px 0 32px !important; gap: 32px !important; }
 </style>
 </head>
 <body>
-<canvas id="matrix"></canvas>
-<div class="scanline"></div>
-
 <div class="app">
-  <aside class="sidebar" id="sidebar">
-    <div class="side-top">
-      <button class="icon-btn" id="collapseBtn" aria-label="Menu">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      </button>
-      <button class="new-chat" id="newChatBtn">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        New chat
-      </button>
-    </div>
-    <div class="nova-profile">
-      <img src="https://i.postimg.cc/WbjmGDWZ/file-000000000d7c82109befb98d54d6fd82.png" alt="DARK GPT" class="nova-pfp">
-      <div class="nova-info">
-        <b>DARK GPT</b>
-        <span><i class="dot"></i> ONLINE • v5.0</span>
-      </div>
-      <span class="nova-badge">🌑</span>
-    </div>
-    <div class="mini-stats">
-      <div><span>CORE</span><b id="coreStatus">PIXTRAL 12B</b></div>
-      <div><span>LATENCY</span><b id="latency">-- ms</b></div>
-      <div><span>UPTIME</span><b id="uptime">00:00</b></div>
-    </div>
-    <p class="side-label">PERSONA // SELECT MODE</p>
-    <div class="personas" id="personas">
-      <button class="persona-btn active" data-style="normal" onclick="setPersona('normal',this)">✨ Normal</button>
-      <button class="persona-btn" data-style="funny" onclick="setPersona('funny',this)">😂 Funny</button>
-      <button class="persona-btn" data-style="coder" onclick="setPersona('coder',this)">💻 Coder</button>
-      <button class="persona-btn" data-style="hacker" onclick="setPersona('hacker',this)">🕶️ Hacker</button>
-      <button class="persona-btn" data-style="anime" onclick="setPersona('anime',this)">🌸 Anime</button>
-      <button class="persona-btn" data-style="storm" onclick="setPersona('storm',this)">🌑 Founder Mode</button>
-    </div>
-    <p class="side-label">TYPING PASSING</p>
-    <div class="typing-controls">
-      <button class="typing-btn active" onclick="setTypingSpeed(5,this)">⚡ Fast</button>
-      <button class="typing-btn" onclick="setTypingSpeed(12,this)">⌨️ Normal</button>
-      <button class="typing-btn" onclick="setTypingSpeed(30,this)">🐢 Slow</button>
-      <button class="typing-btn" onclick="setTypingSpeed(0,this)">⏩ Instant</button>
-    </div>
-    <div class="search-box">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      <input type="text" id="searchHistory" placeholder="Search">
-    </div>
-    <p class="side-label">Recent</p>
-    <div class="history-list" id="historyList"></div>
-    <div class="terminal-mini">
-      <div class="mini-head">● ● ● system.log</div>
-      <div id="sysLog">> initializing dark gpt core...<br>> connection secure...<br>> ready.</div>
-    </div>
-    <div class="side-bottom">
-      <button class="side-item" id="exportBtn" onclick="exportChat()">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 3v12M7 10l5 5 5-5M4 21h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        Export Chat
-      </button>
-      <button class="side-item" id="helpBtn">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.8.3-1 1-1 2.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17" r="0.5" fill="currentColor"/></svg>
-        Help
-      </button>
-      <button class="side-item" id="settingsBtn">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" stroke="currentColor" stroke-width="2"/></svg>
-        Settings
-      </button>
-      <p class="founder-tag">🌑 dark gpt LABS • FACELESS TECH</p>
-    </div>
-  </aside>
-  <main class="main">
-    <header class="topbar">
-      <button class="icon-btn mobile-only" id="menuBtn" aria-label="Menu">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      </button>
-      <div class="model-picker">
-        <button class="model-btn" id="modelBtn"><span id="currentModel">DARK GPT Auto</span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        </button>
-        <div class="model-menu hidden" id="modelMenu">
-          <button class="model-option active" data-model="pixtral-12b"><b>Pixtral 12B</b><span>DARK GPT default model</span></button>
-        </div>
-      </div>
-      <div class="top-right">
-        <div class="chip green-chip">● LIVE</div>
-        <div class="chip">🔒 ENCRYPTED</div>
-        <div class="time" id="clock">00:00:00</div>
-        <button class="icon-btn" id="newChatTopBtn" aria-label="New chat">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
-        <button class="icon-btn" id="moreBtn" aria-label="More">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
-        </button>
-        <img class="avatar-img" src="https://i.postimg.cc/WbjmGDWZ/file-000000000d7c82109befb98d54d6fd82.png" alt="DARK GPT">
-      </div>
-    </header>
-    <div class="chat-area" id="chatArea">
-      <div class="welcome" id="welcomeScreen">
-        <img src="https://i.postimg.cc/WbjmGDWZ/file-000000000d7c82109befb98d54d6fd82.png" class="welcome-pfp" alt="Nova">
-        <h1>Welcome to DARK GPT. What can I help you with today?</h1>
-        <p class="welcome-sub">I am <b>DARK GPT</b> - Pixtral 12B • AI Assistant</p>
-        <div class="quick-chips">
-          <button onclick="quickAsk('Write a hacker-style Python script')">💻 Write Code</button>
-          <button onclick="quickAsk('Explain AI like a hacker')">🕶️ Explain AI</button>
-          <button onclick="quickAsk('Give me a startup idea')">🚀 Startup Idea</button>
-          <button onclick="quickAsk('Roast me funny')">😂 Roast Me</button>
-        </div>
-      </div>
-      <div class="messages" id="messages"></div>
-      <div class="searching hidden" id="searchingBar">
-        <div class="search-dots"><span></span><span></span><span></span></div>
-        <div class="search-text">Searching on web<span class="search-dots-text">...</span></div>
-        <div class="search-wave"><span></span><span></span><span></span><span></span><span></span></div>
-      </div>
-    </div>
-    <div class="input-area">
-      <div class="input-box">
-        <button class="icon-btn" id="plusBtn" aria-label="Add">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        </button>
-        <textarea id="userInput" rows="1" placeholder="Ask DARK GPT"></textarea>
-        <button class="icon-btn" id="micBtn" aria-label="Mic">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><rect x="9" y="2" width="6" height="12" rx="3" stroke="currentColor" stroke-width="2"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        </button>
-        <button class="voice-btn" id="voiceBtn" aria-label="Voice mode">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>
-        </button>
-        <button class="send-btn hidden" id="sendBtn" aria-label="Send">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z" stroke="white" stroke-width="2" stroke-linejoin="round"/></svg>
-        </button>
-      </div>
-      <p class="disclaimer">DARK GPT is AI and can make mistakes. • DARK GPT Labs • Founder FACELESS TECH • No Login • Unlimited</p>
-    </div>
-  </main>
+<div class="sidebar-overlay hidden" id="sidebarOverlay"></div>
+<aside class="sidebar" id="sidebar">
+<div class="side-top">
+<button class="icon-btn" id="collapseBtn" aria-label="Menu">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+</button>
+<button class="new-chat" id="newChatBtn">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+New chat
+</button>
+<button class="icon-btn" id="searchTopBtn" aria-label="Search history">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+</button>
 </div>
-<template id="actionBarTemplate">
-  <div class="action-bar">
-    <button class="action-btn" data-action="like" aria-label="Like"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M7 10v12H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h3Zm0 12h11.5a2 2 0 0 0 1.9-1.4l2-6A2 2 0 0 0 20.5 14H16l.8-3.6A2 2 0 0 0 14.8 8H13l-1.2-3.6A2 2 0 0 0 9.9 3H9.5a2 2 0 0 0-1.9 1.4L6 10" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
-    <button class="action-btn" data-action="dislike" aria-label="Dislike"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M17 14V2h3a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-3Zm0-12H5.5A2 2 0 0 0 3.6 3.4l-2 6A2 2 0 0 0 3.5 12H8l-.8 3.6A2 2 0 0 0 9.2 18H11l1.2 3.6A2 2 0 0 0 14.1 23h.4a2 2 0 0 0 1.9-1.4L18 14" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
-    <button class="action-btn" data-action="retry" aria-label="Retry"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M21 12a9 9 0 1 1-2.64-6.36M21 3v6h-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <button class="action-btn" data-action="share" aria-label="Share"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="18" cy="5" r="3" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="12" r="3" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="19" r="3" stroke="currentColor" stroke-width="2"/><path d="m8.6 10.7 6.8-4.4M8.6 13.3l6.8 4.4" stroke="currentColor" stroke-width="2"/></svg></button>
-    <button class="action-btn" data-action="copy" aria-label="Copy"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><rect x="9" y="9" width="12" height="12" rx="2" stroke="currentColor" stroke-width="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke="currentColor" stroke-width="2"/></svg></button>
-    <button class="action-btn" data-action="more" aria-label="More"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
-    <button class="action-btn right" data-action="speak" aria-label="Speak"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M11 5 6 9H2v6h4l5 4V5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-  </div>
+<div class="search-box hidden" id="searchBox">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+<input type="text" id="searchHistory" placeholder="Search history by title">
+</div>
+<nav class="side-features" id="sideFeatures">
+<button class="side-item" id="imagesBtn" data-feature="images"><span class="side-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="10" r="2" stroke="currentColor" stroke-width="2"/><path d="m21 16-4.5-4.5L6 22" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Images</span></button>
+<button class="side-item" id="libraryBtn" data-feature="library"><span class="side-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5v13Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-2H6.5A2.5 2.5 0 0 1 4 17.5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span>Library</span></button>
+<button class="side-item" id="customizeBtn" data-feature="customize"><span class="side-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 8h10M18 8h2M4 16h2M10 16h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="8" r="2" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="16" r="2" stroke="currentColor" stroke-width="2"/></svg></span><span>Customize</span></button>
+<button class="side-item" id="projectsBtn" data-feature="projects"><span class="side-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span>Projects</span></button>
+<button class="side-item" id="remoteBtn" data-feature="remote"><span class="side-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="2" y="4" width="20" height="14" rx="2" stroke="currentColor" stroke-width="2"/><path d="M8 21h8M12 18v3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><span>Remote</span></button>
+<button class="side-item" id="exploreBtn" data-feature="explore"><span class="side-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span>Explore</span></button>
+</nav>
+<div class="coming-soon hidden" id="comingSoonBox">
+<p class="coming-soon-title" id="comingSoonTitle">Coming soon</p>
+<p class="coming-soon-text">This feature is coming soon.</p>
+<button class="coming-soon-back" id="comingSoonBack">Back</button>
+</div>
+<p class="side-label">Recent</p>
+<div class="history-list" id="historyList"></div>
+<button class="see-all-btn" id="seeAllBtn">SEE ALL...</button>
+<div class="side-bottom">
+<button class="chat-bottom-btn" id="newChatBottomBtn">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<span>Chat</span>
+</button>
+<button class="profile-circle" id="settingsBtn" aria-label="Settings / Account">S</button>
+</div>
+</aside>
+<main class="main">
+<header class="topbar">
+<div class="top-left">
+<button class="icon-btn mobile-only" id="menuBtn" aria-label="Menu">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+</button>
+<button class="icon-btn" id="newChatTopBtn" aria-label="New chat">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</button>
+<div class="model-picker">
+<button class="model-btn" id="modelBtn"><span id="currentModel">Dark Nova Auto</span>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+</button>
+<div class="model-menu hidden" id="modelMenu">
+<button class="model-option active" data-model="gemini"><b>Gemini Smart</b><span>Smart reasoning + current news</span></button>
+<button class="model-option" data-model="groq"><b>Groq Fast</b><span>Super fast answers</span></button>
+</div>
+</div>
+</div>
+<div class="top-right">
+<button class="icon-btn" id="moreBtn" aria-label="More">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+</button>
+<button class="avatar" id="userAvatar" aria-label="Settings">S</button>
+</div>
+</header>
+<div class="offline-banner hidden" id="offlineBanner">You are offline. You can view History and Settings. Sending is blocked.</div>
+<div class="chat-area" id="chatArea">
+<div class="welcome hidden" id="welcomeScreen"></div>
+<div class="messages" id="messages"></div>
+<div class="link-preview hidden" id="linkPreview">
+<div class="link-preview-anim"><span></span><span></span><span></span></div>
+<div class="link-preview-thumb" id="linkPreviewThumb"></div>
+<div class="link-preview-body">
+<p class="link-preview-title" id="linkPreviewTitle">Opening link</p>
+<p class="link-preview-url" id="linkPreviewUrl"></p>
+<p class="link-preview-snippet" id="linkPreviewSnippet"></p>
+</div>
+</div>
+<div class="searching hidden" id="searchingBar">
+<div class="search-dots"><span></span><span></span><span></span></div>
+<div class="search-text">Searching on web...</div>
+<div class="search-wave"><span></span><span></span><span></span><span></span><span></span></div>
+</div>
+<button class="scroll-down-btn hidden" id="scrollDownBtn" aria-label="Go to bottom">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+</button>
+</div>
+<div class="input-area" id="inputArea">
+<div class="input-box">
+<button class="icon-btn" id="plusBtn" aria-label="Add">
+<svg width="28" height="28" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+</button>
+<textarea id="userInput" rows="1" placeholder="Ask Dark Nova" class="no-select-placeholder" autocomplete="off" autocorrect="off"></textarea>
+<button class="icon-btn" id="micBtn" aria-label="Mic">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none"><rect x="9" y="2" width="6" height="12" rx="3" stroke="currentColor" stroke-width="2"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+</button>
+<button class="voice-btn" id="voiceBtn" aria-label="Voice mode">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>
+</button>
+<button class="send-btn hidden" id="sendBtn" aria-label="Send">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z" stroke="white" stroke-width="2" stroke-linejoin="round"/></svg>
+</button>
+</div>
+<p class="disclaimer">Dark Nova is AI and can make mistakes.</p>
+</div>
+</main>
+</div>
+<div class="history-menu hidden" id="historyMenu">
+<button id="historyDeleteBtn">Delete</button>
+<button id="historyArchiveBtn">Archive</button>
+<button id="historyRenameBtn">Rename</button>
+<button id="historyLockBtn">Lock</button>
+</div>
+<div class="toast hidden" id="toast"></div>
+<div class="feedback-box hidden" id="feedbackBox">
+<div class="feedback-inner">
+<p class="feedback-title">Tell us what went wrong</p>
+<div class="feedback-reasons">
+<button class="feedback-reason" data-reason="Wrong answer">Wrong answer</button>
+<button class="feedback-reason" data-reason="Not helpful">Not helpful</button>
+<button class="feedback-reason" data-reason="Too short">Too short</button>
+<button class="feedback-reason" data-reason="Too long">Too long</button>
+</div>
+<textarea id="feedbackText" rows="3" placeholder="Write more..."></textarea>
+<div class="feedback-actions">
+<button class="feedback-cancel" id="feedbackCancelBtn">Cancel</button>
+<button class="feedback-submit" id="feedbackSubmitBtn" disabled>Submit</button>
+</div>
+</div>
+</div>
+<div class="translate-menu hidden" id="translateMenu">
+<button data-lang="Luganda">Luganda</button>
+<button data-lang="Swahili">Swahili</button>
+<button data-lang="French">French</button>
+<button data-lang="Spanish">Spanish</button>
+</div>
+<div class="mic-bar hidden" id="micBar">
+<button class="mic-bar-btn" id="micPlusBtn" aria-label="Add"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+<button class="mic-bar-btn" id="micCameraBtn" aria-label="Camera"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><rect x="3" y="6" width="18" height="13" rx="3" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3.5" stroke="currentColor" stroke-width="1.8"/></svg></button>
+<div class="mic-wave" id="micWave"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+<p class="mic-text" id="micText">Listening...</p>
+<button class="mic-bar-btn" id="micToggleBtn" aria-label="Mic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><rect x="9" y="2" width="6" height="12" rx="3" stroke="currentColor" stroke-width="2"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+<button class="mic-bar-btn" id="micCloseBtn" aria-label="Close"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M18 6 6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+</div>
+<div class="live-screen hidden" id="liveScreen">
+<button class="live-close" id="liveClose">X</button>
+<div class="live-orb"><span></span><span></span><span></span><span></span><span></span></div>
+<p class="live-text" id="liveText">Listening...</p>
+<p class="live-sub">Speak now - Dark Nova is listening</p>
+<button class="live-stop" id="liveStop">Tap to stop</button>
+</div>
+<div class="edit-overlay hidden" id="editOverlay">
+<div class="edit-box">
+<p class="edit-title">Edit message</p>
+<textarea id="editInput" rows="3"></textarea>
+<div class="edit-actions">
+<button class="edit-cancel" id="editCancelBtn">Cancel</button>
+<button class="edit-save" id="editSaveBtn">Save</button>
+</div>
+</div>
+</div>
+<div class="edit-menu hidden" id="editMenu">
+<button id="editBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Edit message</span></button>
+<button id="copyMsgBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="9" y="9" width="11" height="11" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke="currentColor" stroke-width="1.8"/></svg><span>Copy</span></button>
+<button id="deleteMsgBtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" stroke="#ff6b6b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Delete</span></button>
+</div>
+<template id="codeBlockTemplate">
+<div class="code-block">
+<div class="code-head">
+<span class="code-lang"></span>
+<button class="code-copy" type="button" aria-label="Copy code"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
+</div>
+<pre><code></code></pre>
+</div>
 </template>
-<!-- FIXED: absolute paths -->
-<script src="/history.js?v=1.0"></script>
-<script src="/app.js?v=1.0"></script>
+<template id="actionBarTemplate">
+<div class="action-bar">
+<button class="action-btn" data-action="like" aria-label="Like"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M7 10v12H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 10h3Zm0 12h10.8a1.8 1.8 0 0 0 1.7-1.25l1.8-5.4a1.8 1.8 0 0 0-1.7-2.35H15.5l.9-3.8a1.8 1.8 0 0 0-1.7-2.2H13.2L12 2.5a1.7 1.7 0 0 0-3.1 1.2L7.5 10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<button class="action-btn" data-action="dislike" aria-label="Dislike"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M17 14V2h3a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 14h-3Zm0-12H6.2A1.8 1.8 0 0 0 4.5 3.25l-1.8 5.4a1.8 1.8 0 0 0 1.7 2.35H8.5l-.9 3.8a1.8 1.8 0 0 0 1.7 2.2h1.5L12 19.5a1.7 1.7 0 0 0 3.1-1.2L16.5 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<button class="action-btn" data-action="retry" aria-label="Retry"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<button class="action-btn" data-action="share" aria-label="Share"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="18" cy="5" r="2.5" stroke="currentColor" stroke-width="1.6"/><circle cx="6" cy="12" r="2.5" stroke="currentColor" stroke-width="1.6"/><circle cx="18" cy="19" r="2.5" stroke="currentColor" stroke-width="1.6"/><path d="m8.3 10.8 7.4-4.6M8.3 13.2l7.4 4.6" stroke="currentColor" stroke-width="1.6"/></svg></button>
+<button class="action-btn" data-action="copy" aria-label="Copy"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="9" y="9" width="11" height="11" rx="2" stroke="currentColor" stroke-width="1.6"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" stroke="currentColor" stroke-width="1.6"/></svg></button>
+<button class="action-btn" data-action="more" aria-label="More"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></button>
+<button class="action-btn right" data-action="speak" aria-label="Speak"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M11 5 6 9H2.5v6H6l5 4V5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.6 5.4a9 9 0 0 1 0 13.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+</div>
+<p class="ai-note">Dark Nova is AI and can make mistakes.</p>
+<div class="more-menu hidden">
+<button data-more="report">Report a problem</button>
+<button data-more="delete">Delete response</button>
+<button data-more="branch">New branch</button>
+<button data-more="save">Save as a note</button>
+<button data-more="translate">Translate</button>
+</div>
+</template>
+<script src="js/storage.js"></script>
+<script src="js/history.js"></script>
+<script src="settings/voices/voice.js"></script>
+<script src="settings/theme.js"></script>
+<script src="js/images/image.js"></script>
+<script src="js/app.js"></script>
+<script>
+if ("serviceWorker" in navigator) {
+window.addEventListener("load", function() {
+navigator.serviceWorker.register("/service-worker.js");
+});
+}
+</script>
 </body>
-            </html>
+  </html>
