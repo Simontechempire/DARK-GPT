@@ -1,5 +1,5 @@
-// ===== DARK NOVA AI v5.0 - HISTORY.JS =====
-// Founder: STORM X | DARK GPT Labs
+// ===== DARK GPT v5.0 - HISTORY.JS =====
+// Founder: FACELESS TECH | DARK GPT Labs
 
 let allChats = JSON.parse(localStorage.getItem("dark_gpt_chats") || "[]");
 let currentChatId = localStorage.getItem("dark_gpt_current") || null;
