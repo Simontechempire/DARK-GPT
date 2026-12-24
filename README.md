@@ -1,12 +1,12 @@
-# DARK GPT
+*DARK GPT*
 
-DARK GPT is the Faceless Tech AI chat application, migrated from the DARK-NOVA-AI interface and rebranded for Pixtral 12B.
+*DARK GPT is the Faceless Tech AI chat application, migrated from the DARK-NOVA-AI interface and rebranded for Pixtral 12B*
 
-## Included features
-- Responsive dark chat interface and streaming response UI
-- Local browser chat history and history search
-- Persona modes and adjustable typing speed
-- Voice input where supported by the browser
+*Included features*
+*Responsive dark chat interface and streaming response UI*
+*Local browser chat history and history search*
+*Persona modes and adjustable typing speed*
+*Voice input where supported by the browser*
 - Export chat
 - API key kept on the server
 
@@ -23,4 +23,4 @@ Never commit a real API key. Add it as a secret environment variable in Render.
 - Start command: `npm start`
 
 ## API connection requirement
-The backend currently uses the OpenAI-compatible Mistral endpoint `https://api.mistral.ai/v1/chat/completions`. The supplied API key must be valid for that endpoint and the account must have access to the selected model. If your DARKGPT key was issued by another API gateway/provider, its documented endpoint and request format must replace this endpoint before live chat can work.
+The backend currently uses the OpenAI-compatible Mistral endpoint `https://api.mistral.ai/v1/chat/completions`. The supplied API key must be valid for that endpoint and the account must have access to the selected model. If your DARKGPT key was issued by another API gateway/provider, its documented endpoint and request format must replace this endpoint before live chat can work
