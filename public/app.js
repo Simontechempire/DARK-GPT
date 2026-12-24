@@ -182,6 +182,15 @@ async function send() {
 
     if (searchingBar) searchingBar.classList.add("hidden");
 
+    if (!res.ok) {
+      let detail = "AI request failed (" + res.status + ").";
+      try {
+        const errorData = await res.json();
+        if (errorData && errorData.error) detail = errorData.error;
+      } catch {}
+      throw new Error(detail);
+    }
+
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buf = "";
@@ -242,9 +251,9 @@ async function send() {
 
   } catch (e) {
     if (searchingBar) searchingBar.classList.add("hidden");
-    queue += "ERROR: Backend offline. Run npm start.";
+    queue += "⚠️ " + (e && e.message ? e.message : "DARK GPT could not complete the request.");
     typingDone = true;
-    log("> error: backend offline");
+    log("> request error: " + (e && e.message ? e.message : "unknown error"));
   }
 }
 
