@@ -126,6 +126,9 @@ function renderRich(text) {
     const escaped = escapeHtml(url);
     const link = '<a href="' + escaped + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(label) + '</a>';
     const lower = url.toLowerCase();
+    let videoId = "";
+    try { const parsed = new URL(url); videoId = parsed.hostname.includes("youtu.be") ? parsed.pathname.slice(1) : parsed.hostname.includes("youtube.com") ? (parsed.searchParams.get("v") || "") : ""; } catch {}
+    if (/^[A-Za-z0-9_-]{11}$/.test(videoId)) return '<span class="media-link-preview"><iframe loading="lazy" width="560" height="315" src="https://www.youtube-nocookie.com/embed/' + videoId + '" title="YouTube video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>' + link + '</span>' + tail;
     if (/\.(png|jpe?g|gif|webp|avif)(\?.*)?$/.test(lower)) return '<span class="media-link-preview"><a href="' + escaped + '" target="_blank" rel="noopener noreferrer"><img loading="lazy" src="' + escaped + '" alt="Linked image preview"></a>' + link + '</span>' + tail;
     if (/\.(mp4|webm|ogg|mov|m4v)(\?.*)?$/.test(lower)) return '<span class="media-link-preview"><video controls playsinline preload="metadata" src="' + escaped + '"></video>' + link + '</span>' + tail;
     return link + tail;

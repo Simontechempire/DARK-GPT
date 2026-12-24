@@ -126,7 +126,7 @@ async function streamProvider(provider, messages, systemPrompt, image, signal, o
   while (true) {
     const part = await reader.read();
     if (part.done) break;
-    buffer += decoder.decode(part.value, { stream: true });
+    buffer = (buffer + decoder.decode(part.value, { stream: true })).replace(/\r\n/g, "\n");
     const blocks = buffer.split("\n\n");
     buffer = blocks.pop() || "";
     for (const block of blocks) {

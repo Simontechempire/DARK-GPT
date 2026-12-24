@@ -1,0 +1,26 @@
+name: Validate DARK GPT
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check backend and browser JavaScript syntax
+        run: |
+          node --check server.js
+          node --check public/js/app.js
+          node --check public/js/history.js
+          node --check public/js/storage.js
+          node --check settings/settings.js
+          node --check settings/theme.js
+          node --check settings/voices/voice.js
+          node --check public/settings/settings.js
+          node --check public/settings/theme.js
+          node --check public/settings/voices/voice.js
