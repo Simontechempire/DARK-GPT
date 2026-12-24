@@ -8,9 +8,31 @@ dotenv.config();
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
-const API_URL = "https://darkgpt.live/v1/chat/completions";
-const DEFAULT_MODEL = process.env.DARKGPT_MODEL || "pixtral-12b";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+const PROVIDERS = [
+  {
+    name: "darkgpt.live",
+    key: () => process.env.DARKGPT_API_KEY,
+    url: "https://darkgpt.live/v1/chat/completions",
+    model: () => process.env.DARKGPT_MODEL || "pixtral-12b",
+    format: "openai"
+  },
+  {
+    name: "groq",
+    key: () => process.env.GROQ_API_KEY,
+    url: "https://api.groq.com/openai/v1/chat/completions",
+    model: () => "openai/gpt-oss-120b",
+    format: "openai"
+  },
+  {
+    name: "gemini",
+    key: () => process.env.GEMINI_API_KEY,
+    url: "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+    model: () => "gemini-2.5-flash",
+    format: "gemini"
+  }
+];
 
 app.disable("x-powered-by");
 app.use(cors());
@@ -28,22 +50,95 @@ const personas = {
   storm: "You are DARK GPT in focused founder mode: direct and practical."
 };
 
+function extractOpenAIText(data) {
+  const answer = data?.choices?.[0]?.message?.content;
+  return typeof answer === "string"
+    ? answer
+    : Array.isArray(answer)
+      ? answer.map((part) => typeof part === "string" ? part : (part?.text || "")).join("")
+      : "";
+}
+
+function extractGeminiText(data) {
+  return (data?.candidates?.[0]?.content?.parts || [])
+    .map((part) => part?.text || "")
+    .join("");
+}
+
+async function callProvider(provider, messages, systemPrompt) {
+  const key = provider.key();
+  if (!key) throw new Error("API key is not configured; skipped.");
+
+  let url = provider.url;
+  let headers = { "Content-Type": "application/json", Accept: "application/json" };
+  let body;
+
+  if (provider.format === "gemini") {
+    headers["x-goog-api-key"] = key;
+    body = {
+      systemInstruction: { parts: [{ text: systemPrompt }] },
+      contents: messages.map((item) => ({
+        role: item.role === "assistant" ? "model" : "user",
+        parts: [{ text: item.content }]
+      })),
+      generationConfig: { temperature: 0.7 }
+    };
+  } else {
+    headers.Authorization = `Bearer ${key}`;
+    body = {
+      model: provider.model(),
+      messages: [{ role: "system", content: systemPrompt }, ...messages],
+      temperature: 0.7
+    };
+  }
+
+  const response = await fetch(url, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(60000)
+  });
+
+  const raw = await response.text();
+  let data;
+  try {
+    data = raw ? JSON.parse(raw) : {};
+  } catch {
+    throw new Error(`HTTP ${response.status}: provider returned invalid JSON.`);
+  }
+
+  if (!response.ok) {
+    const detail = data?.error?.message || data?.error?.status || data?.message || `HTTP ${response.status}`;
+    throw new Error(String(detail).slice(0, 400));
+  }
+
+  const answer = provider.format === "gemini"
+    ? extractGeminiText(data)
+    : extractOpenAIText(data);
+
+  if (!answer.trim()) throw new Error("Provider returned an empty response.");
+  return answer;
+}
+
 app.get("/api/health", (_req, res) => {
   res.json({
     name: "DARK GPT",
     status: "online",
-    provider: "darkgpt.live",
-    model: DEFAULT_MODEL,
-    apiKeyConfigured: Boolean(process.env.DARKGPT_API_KEY)
+    fallbackOrder: ["darkgpt.live", "groq", "gemini"],
+    configuredProviders: {
+      darkgpt: Boolean(process.env.DARKGPT_API_KEY),
+      groq: Boolean(process.env.GROQ_API_KEY),
+      gemini: Boolean(process.env.GEMINI_API_KEY)
+    },
+    models: {
+      darkgpt: process.env.DARKGPT_MODEL || "pixtral-12b",
+      groq: "openai/gpt-oss-120b",
+      gemini: "gemini-2.5-flash"
+    }
   });
 });
 
 app.post("/api/chat", async (req, res) => {
-  const apiKey = process.env.DARKGPT_API_KEY;
-  if (!apiKey) {
-    return res.status(503).json({ error: "DARKGPT_API_KEY is not configured in the hosting environment." });
-  }
-
   const { messages, message, style = "normal" } = req.body || {};
   const incoming = Array.isArray(messages)
     ? messages
@@ -65,80 +160,40 @@ app.post("/api/chat", async (req, res) => {
     return res.status(400).json({ error: "Send a user message before requesting a response." });
   }
 
-  const payload = {
-    model: DEFAULT_MODEL,
-    messages: [
-      {
-        role: "system",
-        content: "You are DARK GPT, created by FACELESS TECH. Reply in the user's language. Be accurate, useful, and clear.\n" +
-          (personas[style] || personas.normal)
-      },
-      ...history
-    ],
-    temperature: 0.7
-  };
-
-  let upstream;
-  try {
-    upstream = await fetch(API_URL, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-        Accept: "application/json"
-      },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(90000)
-    });
-  } catch (error) {
-    console.error("DARKGPT provider connection error:", error.message);
-    return res.status(502).json({
-      error: "Could not connect to darkgpt.live. Please try again."
+  const configured = PROVIDERS.filter((provider) => Boolean(provider.key()));
+  if (!configured.length) {
+    return res.status(503).json({
+      error: "No AI provider API keys are configured. Add DARKGPT_API_KEY, GROQ_API_KEY, or GEMINI_API_KEY in Render."
     });
   }
 
-  const raw = await upstream.text();
-  let data;
-  try {
-    data = raw ? JSON.parse(raw) : {};
-  } catch {
-    console.error("DARKGPT returned a non-JSON response:", raw.slice(0, 500));
-    return res.status(502).json({ error: "The AI provider returned an invalid response." });
+  const systemPrompt =
+    "You are DARK GPT, created by FACELESS TECH. Reply in the user's language. Be accurate, useful, and clear.\n" +
+    (personas[style] || personas.normal);
+
+  const failures = [];
+  for (const provider of configured) {
+    try {
+      const text = await callProvider(provider, history, systemPrompt);
+
+      // Keep the existing browser client's Server-Sent Events response format.
+      res.status(200);
+      res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+      res.setHeader("Cache-Control", "no-cache, no-transform");
+      res.setHeader("Connection", "keep-alive");
+      res.flushHeaders?.();
+      res.write("data: " + JSON.stringify({ text, provider: provider.name }) + "\n\n");
+      res.write("data: [DONE]\n\n");
+      return res.end();
+    } catch (error) {
+      console.error(`DARK GPT ${provider.name} failed:`, error.message);
+      failures.push(`${provider.name}: ${error.message}`);
+    }
   }
 
-  if (!upstream.ok) {
-    const providerMessage =
-      data?.error?.message ||
-      data?.message ||
-      data?.error ||
-      `Provider request failed with HTTP ${upstream.status}`;
-    console.error("DARKGPT provider error:", upstream.status, providerMessage);
-    return res.status(upstream.status >= 400 && upstream.status < 600 ? upstream.status : 502)
-      .json({ error: String(providerMessage) });
-  }
-
-  const answer = data?.choices?.[0]?.message?.content;
-  const text = typeof answer === "string"
-    ? answer
-    : Array.isArray(answer)
-      ? answer.map((part) => typeof part === "string" ? part : (part?.text || "")).join("")
-      : "";
-
-  if (!text.trim()) {
-    console.error("DARKGPT response contained no assistant text:", JSON.stringify(data).slice(0, 1000));
-    return res.status(502).json({ error: "The AI provider returned no message. Check that the selected model is available to your API key." });
-  }
-
-  // The existing browser client reads Server-Sent Events. Send the completed
-  // provider response in that format while keeping the provider key server-side.
-  res.status(200);
-  res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
-  res.setHeader("Cache-Control", "no-cache, no-transform");
-  res.setHeader("Connection", "keep-alive");
-  res.flushHeaders?.();
-  res.write("data: " + JSON.stringify({ text }) + "\n\n");
-  res.write("data: [DONE]\n\n");
-  res.end();
+  return res.status(502).json({
+    error: "All configured AI providers failed. " + failures.join(" | ")
+  });
 });
 
 app.get("*", (_req, res) => {
@@ -146,5 +201,5 @@ app.get("*", (_req, res) => {
 });
 
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(`DARK GPT listening on port ${PORT}; provider=darkgpt.live; model=${DEFAULT_MODEL}`);
+  console.log(`DARK GPT listening on port ${PORT}; fallback order=darkgpt.live,groq,gemini`);
 });
