@@ -92,53 +92,60 @@ function parseSSEBlock(block, provider, onToken) {
 async function streamProvider(provider, messages, systemPrompt, image, signal, onToken) {
   const key = provider.key();
   if (!key) throw new Error("API key is not configured.");
+
   let url = provider.url;
-  const headers = { "Content-Type": "application/json", Accept: "text/event-stream" };
+  const headers = { "Content-Type": "application/json", Accept: "application/json" };
   let body;
+
   if (provider.format === "gemini") {
     headers["x-goog-api-key"] = key;
-    url = url.replace(":generateContent", ":streamGenerateContent") + "?alt=sse";
     body = makeGeminiBody(messages, systemPrompt, image);
   } else {
     headers.Authorization = "Bearer " + key;
     body = {
       model: provider.model(),
       messages: makeOpenAIMessages(messages, systemPrompt, image),
-      temperature: 0.7,
-      stream: true
+      stream: false
     };
   }
-  const response = await fetch(url, { method: "POST", headers, body: JSON.stringify(body), signal });
+
+  const response = await fetch(url, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body),
+    signal
+  });
+
+  const raw = await response.text();
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    throw new Error("Provider returned an invalid response (HTTP " + response.status + ").");
+  }
+
   if (!response.ok) {
-    const raw = await response.text();
-    let detail = raw;
-    try {
-      const parsed = JSON.parse(raw);
-      detail = parsed?.error?.message || parsed?.error?.status || parsed?.message || raw;
-    } catch {}
+    const detail = data?.error?.message || data?.error?.status || data?.message || raw;
     throw new Error(String(detail || ("Provider HTTP " + response.status)).slice(0, 500));
   }
-  if (!response.body) throw new Error("Provider returned an empty stream.");
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-  let emitted = 0;
-  while (true) {
-    const part = await reader.read();
-    if (part.done) break;
-    buffer = (buffer + decoder.decode(part.value, { stream: true })).replace(/\r\n/g, "\n");
-    const blocks = buffer.split("\n\n");
-    buffer = blocks.pop() || "";
-    for (const block of blocks) {
-      const before = emitted;
-      parseSSEBlock(block, provider, (token) => { emitted += token.length; onToken(token); });
-      if (emitted > before) continue;
-    }
-  }
-  if (buffer.trim()) parseSSEBlock(buffer, provider, (token) => { emitted += token.length; onToken(token); });
-  if (!emitted) throw new Error("Provider returned an empty answer.");
-}
 
+  const answer = provider.format === "gemini"
+    ? textFromGemini(data)
+    : textFromOpenAI(data);
+
+  if (!answer || !answer.trim()) {
+    const reason = data?.candidates?.[0]?.finishReason || data?.choices?.[0]?.finish_reason;
+    throw new Error(reason
+      ? "Provider returned no text (finish reason: " + reason + ")."
+      : "Provider returned an empty answer.");
+  }
+
+  // Emit small chunks so the browser's existing SSE/typewriter interface remains compatible.
+  for (let i = 0; i < answer.length; i += 48) {
+    if (signal.aborted) throw signal.reason || new Error("Request cancelled.");
+    onToken(answer.slice(i, i + 48));
+  }
+}
 app.get("/api/health", (_req, res) => {
   res.json({
     name: "DARK GPT",
