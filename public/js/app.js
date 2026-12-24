@@ -501,7 +501,7 @@ function handleAction(action, bubble, btn, wrap) {
   if (action === "like") {
     btn.parentElement.querySelectorAll(".action-btn").forEach(b => b.classList.remove("active"));
     btn.classList.add("active");
-    showToast("FEEDBACK SUBMITTED TO THE DARK NOVA LABS");
+    showToast("FEEDBACK SUBMITTED TO THE DARK GPT LABS");
   }
   if (action === "dislike") {
     btn.parentElement.querySelectorAll(".action-btn").forEach(b => b.classList.remove("active"));
@@ -750,7 +750,7 @@ async function sendMessage(overrideText, isRetry) {
           }
         } catch {}
       }
-      if (fullText && fullText.startsWith("Dark Nova")) break;
+      if (fullText && fullText.startsWith("DARK GPT")) break;
     }
   } catch {
     if (fullText === "") fullText = "Connection failed. Check your Render ENV keys and try again.";
@@ -926,7 +926,7 @@ document.querySelectorAll(".feedback-reason").forEach(r => {
 if (feedbackCancelBtn) feedbackCancelBtn.addEventListener("click", closeFeedback);
 if (feedbackSubmitBtn) feedbackSubmitBtn.addEventListener("click", () => {
   closeFeedback();
-  showToast("FEEDBACK SUBMITTED TO THE DARK NOVA LABS");
+  showToast("FEEDBACK SUBMITTED TO THE DARK GPT LABS");
 });
 if (feedbackBox) feedbackBox.addEventListener("click", (e) => { if (e.target === feedbackBox) closeFeedback(); });
 if (translateMenu) translateMenu.querySelectorAll("button").forEach(b => {

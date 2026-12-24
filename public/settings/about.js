@@ -24,9 +24,9 @@ function showPopup(title, text) {
 }
 
 document.getElementById("aboutHelpBtn").addEventListener("click", () => {
-  showPopup("How to use Dark Nova", "Tap <b>New Chat</b> to start.<br><br>Tap <b>Mic</b> to speak.<br>Tap the <b>blue button</b> for live voice.<br><br>Long press your message to Edit. Swipe to open menu.");
+  showPopup("How to use DARK GPT", "Tap <b>New Chat</b> to start.<br><br>Tap <b>Mic</b> to speak.<br>Tap the <b>blue button</b> for live voice.<br><br>Long press your message to Edit. Swipe to open menu.");
 });
 
 document.getElementById("aboutContactBtn").addEventListener("click", () => {
-  showPopup("Contact Dark Nova Labs", "Email and WhatsApp coming soon.<br><br>We are building this for you.<br><br>Built in Uganda, for the world.");
+  showPopup("Contact DARK GPT Labs", "Email and WhatsApp coming soon.<br><br>We are building this for you.<br><br>Built in Uganda, for the world.");
 });
